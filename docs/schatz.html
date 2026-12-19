@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>for you meri schatz - 3D Dots Bouquet</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #1d1329 0%, #09060e 100%);
+      font-family: 'Georgia', serif;
+      color: #fff;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    /* सुरुमा देखिने "for you meri schatz" स्क्रिन */
+    #intro {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #2e1633 0%, #0b0610 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 20;
+      transition: opacity 1.1s ease, transform 1.1s ease;
+    }
+
+    #intro.hide {
+      opacity: 0;
+      transform: scale(1.12);
+      pointer-events: none;
+    }
+
+    #intro h1 {
+      font-size: clamp(2.4rem, 7.5vw, 5.2rem);
+      color: #ffd6ec;
+      text-shadow: 0 0 28px rgba(255, 105, 180, 0.85), 0 0 60px rgba(255, 170, 220, 0.4);
+      letter-spacing: 2px;
+      animation: pulseText 2s ease-in-out infinite;
+    }
+
+    #intro p {
+      margin-top: 12px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.95rem;
+      color: #f4c6de;
+      opacity: 0.85;
+      letter-spacing: 1px;
+    }
+
+    @keyframes pulseText {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: system-ui, sans-serif;
+      font-size: 12.5px;
+      color: rgba(255, 225, 245, 0.8);
+      background: rgba(15, 10, 25, 0.55);
+      border: 1px solid rgba(255, 180, 225, 0.25);
+      padding: 8px 18px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- सुरुको सन्देश -->
+  <div id="intro">
+    <h1>for you meri schatz</h1>
+    <p>Lotus • Lily • Tulip</p>
+  </div>
+
+  <div class="hint">Drag to rotate 360° • Scroll / Pinch to zoom</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 4.8, 16.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.1;
+    controls.minDistance = 6;
+    controls.maxDistance = 34;
+
+    // नरम गोलो dot texture
+    function createDotTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.35, 'rgba(255,255,255,0.9)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    const positions = [];
+    const colors = [];
+
+    function pushPoint(x, y, z, hexColor, jitter = 0.03) {
+      positions.push(
+        x + (Math.random() - 0.5) * jitter,
+        y + (Math.random() - 0.5) * jitter,
+        z + (Math.random() - 0.5) * jitter
+      );
+      const c = new THREE.Color(hexColor);
+      colors.push(c.r, c.g, c.b);
+    }
+
+    // 1. LOTUS dots (कमल)
+    function addLotusDots(cx, cy, cz, scale = 1, count = 2400) {
+      const petals = 12;
+      for (let i = 0; i < count; i++) {
+        const layer = Math.random() < 0.55 ? 0 : 1;
+        const pIdx = Math.floor(Math.random() * petals);
+        const baseAngle = (pIdx / petals) * Math.PI * 2 + (layer ? Math.PI / petals : 0);
+
+        const u = Math.random();
+        const v = (Math.random() - 0.5) * 2;
+        const petalWidth = (layer ? 0.55 : 0.78) * Math.sin(u * Math.PI) * scale;
+        const petalLen = (layer ? 1.15 : 1.65) * scale;
+
+        const tilt = layer ? 0.45 + u * 0.45 : 0.85 + u * 0.65;
+        const localR = u * petalLen * Math.sin(tilt);
+        const localY = u * petalLen * Math.cos(tilt);
+        const localSide = v * petalWidth;
+
+        const cosA = Math.cos(baseAngle);
+        const sinA = Math.sin(baseAngle);
+        const x = cx + localR * cosA - localSide * sinA;
+        const z = cz + localR * sinA + localSide * cosA;
+        const y = cy + localY;
+
+        const col = u > 0.78 ? 0xffe0f2 : (layer ? 0xff7eb6 : 0xe91e63);
+        pushPoint(x, y, z, col, 0.025);
+      }
+
+      for (let i = 0; i < 320; i++) {
+        const r = Math.random() * 0.42 * scale;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI * 0.6;
+        pushPoint(
+          cx + r * Math.sin(phi) * Math.cos(theta),
+          cy + 0.25 * scale + r * Math.cos(phi),
+          cz + r * Math.sin(phi) * Math.sin(theta),
+          0xffd54f,
+          0.02
+        );
+      }
+    }
+
+    // 2. LILY dots (सेतो लिली)
+    function addLilyDots(cx, cy, cz, rotX, rotZ, scale = 1, count = 1700) {
+      const petals = 6;
+      const temp = new THREE.Vector3();
+      const euler = new THREE.Euler(rotX, 0, rotZ);
+
+      for (let i = 0; i < count; i++) {
+        const pIdx = Math.floor(Math.random() * petals);
+        const angle = (pIdx / petals) * Math.PI * 2;
+        const u = Math.random();
+        const v = (Math.random() - 0.5) * 2;
+
+        const width = 0.52 * Math.sin(Math.pow(u, 0.75) * Math.PI) * scale;
+        const len = 1.65 * scale;
+        const curve = Math.pow(u, 1.8) * 0.75 * scale;
+
+        const localX = v * width;
+        const localY = u * len;
+        const localZ = curve + 0.35 * scale;
+
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        temp.set(
+          localX * cosA - localZ * sinA,
+          localY,
+          localX * sinA + localZ * cosA
+        ).applyEuler(euler);
+
+        const col = u < 0.25 ? 0xdce775 : (Math.random() > 0.2 ? 0xffffff : 0xfff8e1);
+        pushPoint(cx + temp.x, cy + temp.y, cz + temp.z, col, 0.025);
+      }
+    }
+
+    // 3. TULIP dots (ट्युलिप)
+    function addTulipDots(cx, cy, cz, rotX, rotZ, colorHex, scale = 1, count = 1500) {
+      const petals = 5;
+      const temp = new THREE.Vector3();
+      const euler = new THREE.Euler(rotX, 0, rotZ);
+
+      for (let i = 0; i < count; i++) {
+        const pIdx = Math.floor(Math.random() * petals);
+        const angle = (pIdx / petals) * Math.PI * 2;
+        const u = Math.random();
+        const v = (Math.random() - 0.5) * 2;
+
+        const cupRadius = (0.45 + Math.sin(u * Math.PI) * 0.42) * scale;
+        const height = u * 1.45 * scale;
+        const side = v * 0.42 * Math.sin(u * Math.PI) * scale;
+
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        temp.set(
+          cupRadius * cosA - side * sinA,
+          height,
+          cupRadius * sinA + side * cosA
+        ).applyEuler(euler);
+
+        const col = u > 0.85 ? 0xffcdd2 : colorHex;
+        pushPoint(cx + temp.x, cy + temp.y, cz + temp.z, col, 0.022);
+      }
+    }
+
+    // डाँठहरू (Stems) - dots बाट
+    function addStemDots(tx, ty, tz, count = 350) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -5.8, 0),
+        new THREE.Vector3(tx * 0.4, -1.8, tz * 0.4),
+        new THREE.Vector3(tx, ty, tz)
+      ]);
+      for (let i = 0; i < count; i++) {
+        const t = Math.random();
+        const p = curve.getPoint(t);
+        const r = Math.random() * 0.11;
+        const a = Math.random() * Math.PI * 2;
+        const col = Math.random() > 0.5 ? 0x4caf50 : 0x2e7d32;
+        pushPoint(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r, col, 0.015);
+      }
+    }
+
+    // एउटै ठूलो Bouquet मा फूलहरू सजाउने
+    const flowerSpecs = [
+      { type: 'lotus', pos: [0, 3.3, 0], scale: 1.45, rot: [0, 0] },
+      { type: 'lily', pos: [-2.2, 2.4, 0.9], scale: 1.15, rot: [0.35, 0.45] },
+      { type: 'lily', pos: [2.0, 2.2, -1.2], scale: 1.08, rot: [-0.3, -0.45] },
+      { type: 'lily', pos: [-0.9, 2.1, -2.0], scale: 1.02, rot: [-0.45, 0.25] },
+      { type: 'tulip', pos: [2.3, 2.5, 1.1], scale: 1.2, rot: [0.35, -0.45], color: 0xff3d57 },
+      { type: 'tulip', pos: [-1.9, 2.2, -1.1], scale: 1.12, rot: [-0.3, 0.4], color: 0xb388ff },
+      { type: 'tulip', pos: [0.6, 2.3, 2.1], scale: 1.1, rot: [0.5, -0.15], color: 0xffe082 },
+      { type: 'tulip', pos: [-1.1, 2.0, 1.8], scale: 1.05, rot: [0.45, 0.3], color: 0xff80ab },
+      { type: 'lotus', pos: [1.3, 2.1, 1.6], scale: 0.85, rot: [0.3, -0.3] }
+    ];
+
+    flowerSpecs.forEach(f => {
+      addStemDots(f.pos[0], f.pos[1] + 0.1, f.pos[2], 320);
+      if (f.type === 'lotus') {
+        addLotusDots(f.pos[0], f.pos[1], f.pos[2], f.scale, 2300);
+      } else if (f.type === 'lily') {
+        addLilyDots(f.pos[0], f.pos[1], f.pos[2], f.rot[0], f.rot[1], f.scale, 1650);
+      } else if (f.type === 'tulip') {
+        addTulipDots(f.pos[0], f.pos[1], f.pos[2], f.rot[0], f.rot[1], f.color, f.scale, 1450);
+      }
+    });
+
+    // र्‍यापिङ कोन (Dots outline)
+    for (let i = 0; i < 2400; i++) {
+      const h = Math.random();
+      const radius = 0.45 + h * 3.8;
+      const angle = Math.random() * Math.PI * 2;
+      const y = -5.4 + h * 4.4;
+      const col = Math.random() > 0.35 ? 0xf5deb3 : 0xd4a373;
+      pushPoint(Math.cos(angle) * radius, y, Math.sin(angle) * radius, col, 0.04);
+    }
+
+    // रिबन dots
+    for (let i = 0; i < 650; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const r = 1.45 + (Math.random() - 0.5) * 0.18;
+      const y = -3.8 + (Math.random() - 0.5) * 0.45;
+      pushPoint(Math.cos(angle) * r, y, Math.sin(angle) * r, 0xff4081, 0.02);
+    }
+
+    // वरपर हल्का चम्किने dust dots
+    for (let i = 0; i < 700; i++) {
+      const r = 5 + Math.random() * 14;
+      const theta = Math.random() * Math.PI * 2;
+      const y = (Math.random() - 0.5) * 14;
+      pushPoint(Math.cos(theta) * r, y, Math.sin(theta) * r, 0xffc1e3, 0.08);
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+    const material = new THREE.PointsMaterial({
+      size: 0.13,
+      map: createDotTexture(),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const bouquetPoints = new THREE.Points(geometry, material);
+    bouquetPoints.scale.setScalar(0.01);
+    scene.add(bouquetPoints);
+
+    // "for you meri schatz" पछि ठूलो साइजमा खुल्ने
+    let showBouquet = false;
+    let currentScale = 0.01;
+    const targetScale = 1.42;
+
+    setTimeout(() => {
+      document.getElementById('intro').classList.add('hide');
+      showBouquet = true;
+    }, 2400);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      if (showBouquet && currentScale < targetScale) {
+        currentScale += (targetScale - currentScale) * 0.04;
+        bouquetPoints.scale.setScalar(currentScale);
+      }
+
+      bouquetPoints.position.y = Math.sin(t * 1.3) * 0.18;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
